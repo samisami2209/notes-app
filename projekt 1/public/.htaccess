@@ -1,0 +1,28 @@
+# Apache konfigúrácia
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /projekt/public/
+    
+    # Presmeruj všetky požiadavky na existujúce súbory
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+</IfModule>
+
+# Bezpečnosť
+<Files "*.php">
+    Order allow,deny
+    Allow from all
+</Files>
+
+# Zakáz listovanie priečinkov
+Options -Indexes
+
+# Nastavenie timezone
+php_value date.timezone "Europe/Bratislava"
+
+# Bezpečnostné hlavičky
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+</IfModule>
