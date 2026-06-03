@@ -1,6 +1,22 @@
-﻿<?php
+<?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../classes/Auth.php';
+require_once __DIR__ . '/../classes/User.php';
+
+use Config\Database;
+use Classes\Auth;
+use Classes\User;
+
+// Ak je používateľ už prihlásený, presmeruj na dashboard
+if (Auth::isLoggedIn()) {
+    header('Location: dashboard.php');
+    exit;
+}
+
+$db = (new Database())->getConnection();
+$user = new User($db);
 $error = '';
 $success = '';
 
@@ -12,10 +28,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($username) || empty($email) || empty($password) || empty($password_confirm)) {
         $error = 'Prosím, vyplňte všetky polia.';
+    } elseif (strlen($password) < 6) {
+        $error = 'Heslo musí mať najmenej 6 znakov.';
     } elseif ($password !== $password_confirm) {
         $error = 'Heslá sa nezhodujú.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Neplatná e-mailová adresa.';
+    } elseif ($user->register($username, $email, $password)) {
+        $success = 'Registrácia bola úspešná! Teraz sa môžete <a href="login.php">prihlásiť</a>.';
     } else {
-        $success = 'Registrácia je pripravená. V tejto demo verzii sa ešte nerealizuje ukladanie do databázy.';
+        $error = 'Používateľ s týmto menom alebo e-mailom už existuje.';
     }
 }
 ?>
@@ -38,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
 
             <?php if (!empty($success)): ?>
-                <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
+                <div class="alert alert-success"><?php echo $success; ?></div>
             <?php endif; ?>
 
             <form method="POST" action="">

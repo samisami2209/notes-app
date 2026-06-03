@@ -1,6 +1,5 @@
 -- SQL skript na vytvorenie tabuliek
 
-
 CREATE DATABASE IF NOT EXISTS notes_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE notes_app;
 

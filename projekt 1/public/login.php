@@ -1,8 +1,23 @@
-﻿<?php
+<?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../classes/Auth.php';
+require_once __DIR__ . '/../classes/User.php';
+
+use Config\Database;
+use Classes\Auth;
+use Classes\User;
+
+// Ak je používateľ už prihlásený, presmeruj na dashboard
+if (Auth::isLoggedIn()) {
+    header('Location: dashboard.php');
+    exit;
+}
+
+$db = (new Database())->getConnection();
+$user = new User($db);
 $error = '';
-$success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
@@ -10,8 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($username) || empty($password)) {
         $error = 'Prosím, vyplňte všetky polia.';
+    } elseif ($user->login($username, $password)) {
+        Auth::login($user->getId(), $user->getUsername());
+        header('Location: dashboard.php');
+        exit;
     } else {
-        $success = 'Prihlásenie je pripravené. V tejto demo verzii sa ešte nerealizuje prihlásenie.';
+        $error = 'Nesprávné prihlasovací údaje.';
     }
 }
 ?>
@@ -31,10 +50,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <?php if (!empty($error)): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
-            <?php endif; ?>
-
-            <?php if (!empty($success)): ?>
-                <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
             <?php endif; ?>
 
             <form method="POST" action="">

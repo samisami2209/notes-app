@@ -1,4 +1,8 @@
-﻿<?php
+<?php
 declare(strict_types=1);
-header('Location: login.php');
-exit;
+
+require_once __DIR__ . '/../classes/Auth.php';
+
+use Classes\Auth;
+
+Auth::logout();
