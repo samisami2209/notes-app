@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/Database.php';
@@ -17,19 +17,60 @@ $user_id = Auth::getUserId();
 $message = '';
 $error = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create') {
-    $title = trim($_POST['title'] ?? '');
-    $content = trim($_POST['content'] ?? '');
+// Spracovanie akcií
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
 
-    if (empty($title) || empty($content)) {
-        $error = 'Názov a obsah poznámky sú povinné.';
-    } elseif ($note->create($user_id, $title, $content)) {
-        $message = 'Poznámka bola úspešne vytvorená!';
-    } else {
-        $error = 'Chyba pri vytváraní poznámky.';
+    if ($action === 'create') {
+        $title = trim($_POST['title'] ?? '');
+        $content = trim($_POST['content'] ?? '');
+
+        if (empty($title) || empty($content)) {
+            $error = 'Názov a obsah poznámky sú povinné.';
+        } elseif ($note->create($user_id, $title, $content)) {
+            $message = 'Poznámka bola úspešne vytvorená!';
+        } else {
+            $error = 'Chyba pri vytváraní poznámky.';
+        }
+    } elseif ($action === 'update') {
+        $id = (int)($_POST['id'] ?? 0);
+        $title = trim($_POST['title'] ?? '');
+        $content = trim($_POST['content'] ?? '');
+
+        if ($id === 0 || empty($title) || empty($content)) {
+            $error = 'Všetky polia sú povinné.';
+        } elseif ($note->update($id, $user_id, $title, $content)) {
+            $message = 'Poznámka bola úspešne upravená!';
+        } else {
+            $error = 'Chyba pri úprave poznámky.';
+        }
+    } elseif ($action === 'delete') {
+        $id = (int)($_POST['id'] ?? 0);
+
+        if ($id === 0) {
+            $error = 'Neplatná poznámka.';
+        } elseif ($note->delete($id, $user_id)) {
+            $message = 'Poznámka bola úspešne vymazaná!';
+        } else {
+            $error = 'Chyba pri mazaní poznámky.';
+        }
     }
 }
 
+// GET akcie (zobrazenie editačného formulára)
+$edit_note = null;
+$action = $_GET['action'] ?? '';
+$note_id = (int)($_GET['id'] ?? 0);
+
+if ($action === 'edit' && $note_id > 0) {
+    $edit_note = $note->getNoteById($note_id, $user_id);
+    if (!$edit_note) {
+        header('Location: dashboard.php');
+        exit;
+    }
+}
+
+// Získaj všetky poznámky
 $notes = $note->getNotesByUser($user_id);
 ?>
 <!DOCTYPE html>
@@ -55,6 +96,7 @@ $notes = $note->getNotesByUser($user_id);
         </header>
 
         <main class="dashboard">
+            <!-- Správy -->
             <?php if (!empty($message)): ?>
                 <div class="alert alert-success"><?php echo htmlspecialchars($message); ?></div>
             <?php endif; ?>
@@ -63,27 +105,39 @@ $notes = $note->getNotesByUser($user_id);
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
             <?php endif; ?>
 
+            <!-- Formulár na vytvorenie/úpravu poznámky -->
             <div class="form-section">
-                <h2>Nová poznámka</h2>
+                <h2><?php echo $edit_note ? 'Upraviť poznámku' : 'Nová poznámka'; ?></h2>
+                
                 <form method="POST" action="" class="note-form">
-                    <input type="hidden" name="action" value="create">
+                    <input type="hidden" name="action" value="<?php echo $edit_note ? 'update' : 'create'; ?>">
+                    <?php if ($edit_note): ?>
+                        <input type="hidden" name="id" value="<?php echo htmlspecialchars((string)$edit_note['id']); ?>">
+                    <?php endif; ?>
 
                     <div class="form-group">
                         <label for="title">Názov:</label>
-                        <input type="text" id="title" name="title" required>
+                        <input type="text" id="title" name="title" required 
+                               value="<?php echo $edit_note ? htmlspecialchars($edit_note['title']) : ''; ?>">
                     </div>
 
                     <div class="form-group">
                         <label for="content">Obsah:</label>
-                        <textarea id="content" name="content" required rows="8"></textarea>
+                        <textarea id="content" name="content" required rows="8"><?php echo $edit_note ? htmlspecialchars($edit_note['content']) : ''; ?></textarea>
                     </div>
 
                     <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Vytvoriť poznámku</button>
+                        <button type="submit" class="btn btn-primary">
+                            <?php echo $edit_note ? 'Uložiť zmeny' : 'Vytvoriť poznámku'; ?>
+                        </button>
+                        <?php if ($edit_note): ?>
+                            <a href="dashboard.php" class="btn btn-secondary">Zrušiť</a>
+                        <?php endif; ?>
                     </div>
                 </form>
             </div>
 
+            <!-- Zoznam poznámok -->
             <div class="notes-section">
                 <h2>Vaše poznámky (<?php echo count($notes); ?>)</h2>
 
@@ -95,6 +149,15 @@ $notes = $note->getNotesByUser($user_id);
                             <div class="note-card">
                                 <div class="note-header">
                                     <h3><?php echo htmlspecialchars($n['title']); ?></h3>
+                                    <div class="note-actions">
+                                        <a href="?action=edit&id=<?php echo $n['id']; ?>" class="btn btn-sm btn-secondary">Upraviť</a>
+                                        <form method="POST" action="" style="display: inline;">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="id" value="<?php echo $n['id']; ?>">
+                                            <button type="submit" class="btn btn-sm btn-danger" 
+                                                    onclick="return confirm('Naozaj chcete vymazať túto poznámku?');">Vymazať</button>
+                                        </form>
+                                    </div>
                                 </div>
                                 <div class="note-content">
                                     <?php echo nl2br(htmlspecialchars(substr($n['content'], 0, 200))); ?>
@@ -104,6 +167,7 @@ $notes = $note->getNotesByUser($user_id);
                                 </div>
                                 <div class="note-footer">
                                     <small>Vytvorená: <?php echo date('d.m.Y H:i', strtotime($n['created_at'])); ?></small>
+                                    <small>Upravená: <?php echo date('d.m.Y H:i', strtotime($n['updated_at'])); ?></small>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -112,5 +176,7 @@ $notes = $note->getNotesByUser($user_id);
             </div>
         </main>
     </div>
+
+    <script src="js/main.js"></script>
 </body>
 </html>
